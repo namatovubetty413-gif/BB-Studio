@@ -1,0 +1,6 @@
+{
+  "name": "BB Studios",
+  "description": "BB Studios music streaming app with real-time catalog sync and admin uploads.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,337 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account details displayed on the BB Studios profile screen.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "User first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "User last name."
+        },
+        "registrationDate": {
+          "type": "string",
+          "description": "Formatted registration date (MM/dd/yyyy)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": ["userId", "email", "firstName", "lastName", "registrationDate", "createdAt", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Legacy per-user subscription record retained strictly isolated per owner.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Subscription name."
+        },
+        "startedOn": {
+          "type": "string",
+          "description": "Subscription start date (MM/dd/yyyy)."
+        },
+        "primaryKey": {
+          "type": "string",
+          "description": "Primary hex key."
+        },
+        "secondaryKey": {
+          "type": "string",
+          "description": "Secondary hex key."
+        },
+        "productDescription": {
+          "type": "string",
+          "description": "Product description text."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "startedOn", "primaryKey", "secondaryKey", "productDescription", "createdAt", "updatedAt"]
+    },
+    "TrackState": {
+      "title": "TrackState",
+      "description": "Per-user track play count and favorite state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "trackId": {
+          "type": "string",
+          "description": "Identifier of the BB Studios catalog track."
+        },
+        "liked": {
+          "type": "boolean",
+          "description": "Whether the track is favorited by the user."
+        },
+        "playCount": {
+          "type": "integer",
+          "description": "Number of times the user played the track."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "trackId", "liked", "playCount", "createdAt", "updatedAt"]
+    },
+    "Track": {
+      "title": "Track",
+      "description": "Published BB Studios music track metadata, compressed artwork, and chunked audio descriptor.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Track title (1-120 chars)." },
+        "artist": { "type": "string", "description": "Primary artist name (1-120 chars)." },
+        "category": { "type": "string", "description": "Genre or category label (1-60 chars)." },
+        "featuredArtists": { "type": "string", "description": "Optional featured artists (0-200 chars)." },
+        "album": { "type": "string", "description": "Optional album name (0-120 chars)." },
+        "releaseDate": { "type": "string", "description": "Optional release date string (0-30 chars)." },
+        "description": { "type": "string", "description": "Optional description or credits (0-1000 chars)." },
+        "artworkData": { "type": "string", "description": "Base64-encoded compressed JPEG artwork (empty if omitted)." },
+        "audioFileName": { "type": "string", "description": "Original uploaded audio filename." },
+        "audioMimeType": { "type": "string", "description": "MIME type of the uploaded audio file." },
+        "audioSizeBytes": { "type": "integer", "description": "Total raw audio file size in bytes (1 to 20971520)." },
+        "audioChunkCount": { "type": "integer", "description": "Number of ordered audio chunk documents (1 to 40)." },
+        "durationSeconds": { "type": "integer", "description": "Extracted audio duration in seconds." },
+        "plays": { "type": "integer", "description": "Global play counter across all listeners." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Catalog visibility marker." },
+        "createdBy": { "type": "string", "description": "Admin Firebase Auth UID who published the track." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": [
+        "title", "artist", "category", "featuredArtists", "album", "releaseDate", "description",
+        "artworkData", "audioFileName", "audioMimeType", "audioSizeBytes", "audioChunkCount",
+        "durationSeconds", "plays", "visibility", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "AudioChunk": {
+      "title": "AudioChunk",
+      "description": "Immutable 512 KB binary slice (base64-encoded) of an uploaded track audio file.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "description": "Zero-based sequential chunk index (0-39)." },
+        "data": { "type": "string", "description": "Base64-encoded audio bytes for this chunk." },
+        "sizeBytes": { "type": "integer", "description": "Raw decoded byte count for this chunk (1-524288)." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Denormalized visibility marker." },
+        "createdBy": { "type": "string", "description": "Admin Firebase Auth UID who uploaded the chunk." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        }
+      },
+      "required": ["index", "data", "sizeBytes", "visibility", "createdBy", "createdAt"]
+    },
+    "Artist": {
+      "title": "Artist",
+      "description": "Published BB Studios artist profile visible to all signed-in listeners.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Artist name (1-120 chars)." },
+        "genre": { "type": "string", "description": "Artist genre (0-80 chars)." },
+        "avatarData": { "type": "string", "description": "Base64-encoded compressed JPEG avatar (empty if omitted)." },
+        "instagram": { "type": "string", "description": "Optional Instagram handle or URL." },
+        "twitter": { "type": "string", "description": "Optional Twitter/X handle or URL." },
+        "spotifyUrl": { "type": "string", "description": "Optional Spotify artist URL." },
+        "bio": { "type": "string", "description": "Optional short biography." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Catalog visibility marker." },
+        "createdBy": { "type": "string", "description": "Admin Firebase Auth UID who created the profile." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": [
+        "name", "genre", "avatarData", "instagram", "twitter", "spotifyUrl", "bio",
+        "visibility", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin-broadcast BB Studios announcement displayed on all signed-in listeners' home screens.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Announcement headline (1-120 chars)." },
+        "message": { "type": "string", "description": "Announcement body text (1-1000 chars)." },
+        "visibility": { "type": "string", "enum": ["public"], "description": "Catalog visibility marker." },
+        "createdBy": { "type": "string", "description": "Admin Firebase Auth UID who posted the announcement." },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on mutation."
+        }
+      },
+      "required": ["title", "message", "visibility", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ArtistSubscription": {
+      "title": "ArtistSubscription",
+      "description": "Owner-scoped artist studio activation record (preview access while mobile money billing is deferred).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "artistName": { "type": "string", "description": "Artist or full name (1-120 chars)." },
+        "network": { "type": "string", "enum": ["MTN", "Airtel"], "description": "Selected mobile network." },
+        "phoneNumber": { "type": "string", "description": "Validated contact phone number (9-20 chars)." },
+        "status": { "type": "string", "enum": ["active"], "description": "Artist studio access status." },
+        "billingMode": { "type": "string", "enum": ["preview_no_charge"], "description": "Billing mode marker." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "artistName", "network", "phoneNumber", "status", "billingMode", "createdAt", "updatedAt"]
+    },
+    "SongSubmission": {
+      "title": "SongSubmission",
+      "description": "Artist-submitted song distribution package awaiting admin review and publication.",
+      "type": "object",
+      "properties": {
+        "submitterId": { "type": "string" },
+        "submitterEmail": { "type": "string" },
+        "submitterPhone": { "type": "string" },
+        "submitterNetwork": { "type": "string", "enum": ["MTN", "Airtel"] },
+        "title": { "type": "string" },
+        "artist": { "type": "string" },
+        "featuredArtists": { "type": "string" },
+        "category": { "type": "string" },
+        "album": { "type": "string" },
+        "releaseDate": { "type": "string" },
+        "songwriters": { "type": "string" },
+        "recordLabel": { "type": "string" },
+        "isrcCode": { "type": "string" },
+        "explicitContent": { "type": "boolean" },
+        "description": { "type": "string" },
+        "artworkData": { "type": "string" },
+        "audioFileName": { "type": "string" },
+        "audioMimeType": { "type": "string" },
+        "audioSizeBytes": { "type": "integer" },
+        "audioChunkCount": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNote": { "type": "string" },
+        "publishedTrackId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "submitterId", "submitterEmail", "submitterPhone", "submitterNetwork",
+        "title", "artist", "featuredArtists", "category", "album", "releaseDate",
+        "songwriters", "recordLabel", "isrcCode", "explicitContent", "description",
+        "artworkData", "audioFileName", "audioMimeType", "audioSizeBytes", "audioChunkCount",
+        "durationSeconds", "status", "reviewNote", "publishedTrackId", "createdAt", "updatedAt"
+      ]
+    },
+    "SubmissionAudioChunk": {
+      "title": "SubmissionAudioChunk",
+      "description": "Immutable 512 KB base64 chunk of an artist-submitted song awaiting review.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer" },
+        "data": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "submitterId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["index", "data", "sizeBytes", "submitterId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile document."
+    },
+    "/users/{userId}/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/Subscription" },
+      "description": "Legacy owner-scoped subscription records."
+    },
+    "/users/{userId}/trackStates/{trackId}": {
+      "schema": { "$ref": "#/entities/TrackState" },
+      "description": "Per-user track playback counts and favorite states."
+    },
+    "/users/{userId}/artistAccount/{docId}": {
+      "schema": { "$ref": "#/entities/ArtistSubscription" },
+      "description": "Owner-scoped artist subscription/activation profile."
+    },
+    "/tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/Track" },
+      "description": "Global BB Studios published track catalog."
+    },
+    "/tracks/{trackId}/audioChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/AudioChunk" },
+      "description": "Ordered immutable audio data chunks belonging to a published track."
+    },
+    "/artists/{artistId}": {
+      "schema": { "$ref": "#/entities/Artist" },
+      "description": "Global BB Studios artist profiles."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Global BB Studios admin announcements broadcast to all listeners."
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/SongSubmission" },
+      "description": "Artist song distribution submissions awaiting admin review."
+    },
+    "/submissions/{submissionId}/audioChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/SubmissionAudioChunk" },
+      "description": "Ordered immutable audio chunks belonging to a song submission."
+    }
+  }
+}

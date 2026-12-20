@@ -1,0 +1,493 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             request.auth.token.email == 'blessingsserumaga@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 80 &&
+             data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 80 &&
+             data.registrationDate is string && data.registrationDate.size() >= 1 && data.registrationDate.size() <= 30;
+    }
+
+    function isValidSubscription(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.startedOn is string && data.startedOn.size() >= 1 && data.startedOn.size() <= 30 &&
+             data.primaryKey is string && data.primaryKey.size() >= 8 && data.primaryKey.size() <= 128 &&
+             data.secondaryKey is string && data.secondaryKey.size() >= 8 && data.secondaryKey.size() <= 128 &&
+             data.productDescription is string && data.productDescription.size() >= 1 && data.productDescription.size() <= 500;
+    }
+
+    function isValidTrackState(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 128 &&
+             data.liked is bool &&
+             data.playCount is int && data.playCount >= 0 && data.playCount <= 10000000;
+    }
+
+    function isValidTrack(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.featuredArtists is string && data.featuredArtists.size() <= 200 &&
+             data.album is string && data.album.size() <= 120 &&
+             data.releaseDate is string && data.releaseDate.size() <= 30 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.artworkData is string && data.artworkData.size() <= 280000 &&
+             data.audioFileName is string && data.audioFileName.size() >= 1 && data.audioFileName.size() <= 200 &&
+             data.audioMimeType is string && data.audioMimeType.size() >= 1 && data.audioMimeType.size() <= 100 &&
+             data.audioSizeBytes is int && data.audioSizeBytes >= 1 && data.audioSizeBytes <= 20971520 &&
+             data.audioChunkCount is int && data.audioChunkCount >= 1 && data.audioChunkCount <= 40 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 36000 &&
+             data.plays is int && data.plays >= 0 && data.plays <= 1000000000 &&
+             data.visibility == 'public' &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidAudioChunk(data) {
+      return data.index is int && data.index >= 0 && data.index <= 39 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 750000 &&
+             data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 524288 &&
+             data.visibility == 'public' &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidArtist(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.genre is string && data.genre.size() <= 80 &&
+             data.avatarData is string && data.avatarData.size() <= 280000 &&
+             data.instagram is string && data.instagram.size() <= 200 &&
+             data.twitter is string && data.twitter.size() <= 200 &&
+             data.spotifyUrl is string && data.spotifyUrl.size() <= 300 &&
+             data.bio is string && data.bio.size() <= 1000 &&
+             data.visibility == 'public' &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             data.visibility == 'public' &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    // Shared BB Studios track catalog (listeners query where visibility == 'public')
+    match /tracks/{trackId} {
+      allow get: if isSignedIn() &&
+                    isValidId(trackId) &&
+                    (isAdmin() || (resource != null && existing().visibility == 'public'));
+
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.visibility == 'public');
+
+      allow create: if isAdmin() &&
+                       isValidId(trackId) &&
+                       incoming().keys().hasAll([
+                         'title', 'artist', 'category', 'featuredArtists', 'album',
+                         'releaseDate', 'description', 'artworkData', 'audioFileName',
+                         'audioMimeType', 'audioSizeBytes', 'audioChunkCount',
+                         'durationSeconds', 'plays', 'visibility', 'createdBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'artist', 'category', 'featuredArtists', 'album',
+                         'releaseDate', 'description', 'artworkData', 'audioFileName',
+                         'audioMimeType', 'audioSizeBytes', 'audioChunkCount',
+                         'durationSeconds', 'plays', 'visibility', 'createdBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().plays == 0 &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidTrack(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(trackId) &&
+                       isValidTrack(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         isAdmin() ||
+                         (
+                           existing().visibility == 'public' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['plays', 'updatedAt']) &&
+                           incoming().plays == existing().plays + 1
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(trackId);
+
+      // Immutable ordered audio data chunks uploaded by admin and fetched by ID for playback
+      match /audioChunks/{chunkId} {
+        allow get: if isSignedIn() &&
+                      isValidId(trackId) &&
+                      isValidId(chunkId) &&
+                      (isAdmin() || (resource != null && existing().visibility == 'public'));
+
+        allow list: if isAdmin() && isValidId(trackId);
+
+        allow create: if isAdmin() &&
+                         isValidId(trackId) &&
+                         isValidId(chunkId) &&
+                         incoming().keys().hasAll([
+                           'index', 'data', 'sizeBytes', 'visibility', 'createdBy', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'index', 'data', 'sizeBytes', 'visibility', 'createdBy', 'createdAt'
+                         ]) &&
+                         incoming().createdBy == request.auth.uid &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidAudioChunk(incoming());
+
+        allow update: if false;
+
+        allow delete: if isAdmin() && isValidId(trackId) && isValidId(chunkId);
+      }
+    }
+
+    // Shared BB Studios artist profiles (listeners query where visibility == 'public')
+    match /artists/{artistId} {
+      allow get: if isSignedIn() &&
+                    isValidId(artistId) &&
+                    (isAdmin() || (resource != null && existing().visibility == 'public'));
+
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.visibility == 'public');
+
+      allow create: if isAdmin() &&
+                       isValidId(artistId) &&
+                       incoming().keys().hasAll([
+                         'name', 'genre', 'avatarData', 'instagram', 'twitter',
+                         'spotifyUrl', 'bio', 'visibility', 'createdBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'name', 'genre', 'avatarData', 'instagram', 'twitter',
+                         'spotifyUrl', 'bio', 'visibility', 'createdBy',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidArtist(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(artistId) &&
+                       isValidArtist(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'genre', 'avatarData', 'instagram', 'twitter',
+                         'spotifyUrl', 'bio', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(artistId);
+    }
+
+    // Shared BB Studios announcements broadcast by admin (listeners query where visibility == 'public')
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() &&
+                    isValidId(announcementId) &&
+                    (isAdmin() || (resource != null && existing().visibility == 'public'));
+
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.visibility == 'public');
+
+      allow create: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       incoming().keys().hasAll([
+                         'title', 'message', 'visibility', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'message', 'visibility', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidAnnouncement(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'message', 'updatedAt'
+                       ]);
+
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'email', 'firstName', 'lastName', 'registrationDate', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'firstName', 'lastName', 'registrationDate', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().registrationDate == existing().registrationDate &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'email', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /subscriptions/{subscriptionId} {
+        allow get: if isOwner(userId) && isValidId(subscriptionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(subscriptionId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'name', 'startedOn', 'primaryKey', 'secondaryKey', 'productDescription', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'startedOn', 'primaryKey', 'secondaryKey', 'productDescription', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidSubscription(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(subscriptionId) &&
+                         isValidSubscription(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().startedOn == existing().startedOn &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['primaryKey', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['secondaryKey', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(subscriptionId);
+      }
+
+      match /trackStates/{trackId} {
+        allow get: if isOwner(userId) && isValidId(trackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'trackId', 'liked', 'playCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'trackId', 'liked', 'playCount', 'createdAt', 'updatedAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidTrackState(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         isValidTrackState(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().trackId == existing().trackId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['liked', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['playCount', 'updatedAt']) ||
+                           incoming().diff(existing()).affectedKeys().hasOnly(['liked', 'playCount', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(trackId);
+      }
+
+      match /artistAccount/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'artistName', 'network', 'phoneNumber',
+                           'status', 'billingMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'artistName', 'network', 'phoneNumber',
+                           'status', 'billingMode', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isValidArtistSubscription(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         isValidArtistSubscription(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'artistName', 'network', 'phoneNumber', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+    }
+
+    function isValidArtistSubscription(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 120 &&
+             data.network in ['MTN', 'Airtel'] &&
+             data.phoneNumber is string && data.phoneNumber.size() >= 9 && data.phoneNumber.size() <= 20 &&
+             data.phoneNumber.matches('^\\+?[0-9\\s\\-]{9,20}$') &&
+             data.status == 'active' &&
+             data.billingMode == 'preview_no_charge';
+    }
+
+    function isValidSubmission(data) {
+      return data.submitterId is string && data.submitterId.size() >= 1 && data.submitterId.size() <= 128 &&
+             data.submitterEmail is string && data.submitterEmail.size() <= 200 &&
+             data.submitterPhone is string && data.submitterPhone.size() >= 9 && data.submitterPhone.size() <= 20 &&
+             data.submitterNetwork in ['MTN', 'Airtel'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
+             data.featuredArtists is string && data.featuredArtists.size() <= 200 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.album is string && data.album.size() <= 120 &&
+             data.releaseDate is string && data.releaseDate.size() <= 30 &&
+             data.songwriters is string && data.songwriters.size() <= 300 &&
+             data.recordLabel is string && data.recordLabel.size() <= 120 &&
+             data.isrcCode is string && data.isrcCode.size() <= 40 &&
+             data.explicitContent is bool &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.artworkData is string && data.artworkData.size() <= 280000 &&
+             data.audioFileName is string && data.audioFileName.size() >= 1 && data.audioFileName.size() <= 200 &&
+             data.audioMimeType is string && data.audioMimeType.size() >= 1 && data.audioMimeType.size() <= 100 &&
+             data.audioSizeBytes is int && data.audioSizeBytes >= 1 && data.audioSizeBytes <= 20971520 &&
+             data.audioChunkCount is int && data.audioChunkCount >= 1 && data.audioChunkCount <= 40 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 36000 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             data.reviewNote is string && data.reviewNote.size() <= 500 &&
+             data.publishedTrackId is string && data.publishedTrackId.size() <= 128;
+    }
+
+    function isValidSubmissionAudioChunk(data) {
+      return data.index is int && data.index >= 0 && data.index <= 39 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 750000 &&
+             data.sizeBytes is int && data.sizeBytes >= 1 && data.sizeBytes <= 524288 &&
+             data.submitterId is string && data.submitterId.size() >= 1 && data.submitterId.size() <= 128;
+    }
+
+    // Artist song distribution submissions awaiting admin review
+    match /submissions/{submissionId} {
+      allow get: if isSignedIn() &&
+                    isValidId(submissionId) &&
+                    (isAdmin() || (resource != null && existing().submitterId == request.auth.uid));
+
+      allow list: if isSignedIn() &&
+                     (isAdmin() || resource.data.submitterId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       incoming().submitterId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().reviewNote == '' &&
+                       incoming().publishedTrackId == '' &&
+                       incoming().keys().hasAll([
+                         'submitterId', 'submitterEmail', 'submitterPhone', 'submitterNetwork',
+                         'title', 'artist', 'featuredArtists', 'category', 'album', 'releaseDate',
+                         'songwriters', 'recordLabel', 'isrcCode', 'explicitContent', 'description',
+                         'artworkData', 'audioFileName', 'audioMimeType', 'audioSizeBytes',
+                         'audioChunkCount', 'durationSeconds', 'status', 'reviewNote',
+                         'publishedTrackId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'submitterId', 'submitterEmail', 'submitterPhone', 'submitterNetwork',
+                         'title', 'artist', 'featuredArtists', 'category', 'album', 'releaseDate',
+                         'songwriters', 'recordLabel', 'isrcCode', 'explicitContent', 'description',
+                         'artworkData', 'audioFileName', 'audioMimeType', 'audioSizeBytes',
+                         'audioChunkCount', 'durationSeconds', 'status', 'reviewNote',
+                         'publishedTrackId', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidSubmission(incoming());
+
+      allow update: if isAdmin() &&
+                       isValidId(submissionId) &&
+                       isValidSubmission(incoming()) &&
+                       incoming().submitterId == existing().submitterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().status in ['approved', 'rejected'] &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'reviewNote', 'publishedTrackId', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       (isAdmin() || (existing().submitterId == request.auth.uid && existing().status != 'approved'));
+
+      match /audioChunks/{chunkId} {
+        allow get: if isSignedIn() &&
+                      isValidId(submissionId) &&
+                      isValidId(chunkId) &&
+                      (isAdmin() || (resource != null && existing().submitterId == request.auth.uid));
+
+        allow list: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       (isAdmin() || resource.data.submitterId == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(submissionId) &&
+                         isValidId(chunkId) &&
+                         incoming().submitterId == request.auth.uid &&
+                         incoming().keys().hasAll(['index', 'data', 'sizeBytes', 'submitterId', 'createdAt']) &&
+                         incoming().keys().hasOnly(['index', 'data', 'sizeBytes', 'submitterId', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidSubmissionAudioChunk(incoming());
+
+        allow update: if false;
+
+        allow delete: if isSignedIn() &&
+                         isValidId(submissionId) &&
+                         isValidId(chunkId) &&
+                         (isAdmin() || existing().submitterId == request.auth.uid);
+      }
+    }
+  }
+}
